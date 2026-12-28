@@ -10,7 +10,7 @@ dist-ssr/
 
 # Local portable runtime & disk database (never commit!)
 .runtime/
-data/
+/data/
 *.local
 
 # Environment variables & secrets

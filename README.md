@@ -45,6 +45,6 @@ Cadencia sigue funcionando en modo local sin configurar Supabase. Para habilitar
 4. Reinicia Cadencia con `npm run dev` o vuelve a ejecutar `Iniciar-Cadencia.bat` para que Vite lea las variables.
 5. Crea una cuenta desde la pantalla de acceso. Supabase aprovisiona un espacio privado y Cadencia inicializa tableros demo en la primera sesión.
 
-Para un despliegue en Vercel, agrega las mismas variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_ANON_KEY` en **Project Settings → Environment Variables** y vuelve a desplegar. Configura también las URL de redirección permitidas en Supabase Auth para el dominio de la app.
+Para un despliegue en Vercel, agrega las mismas variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en **Project Settings → Environment Variables** y vuelve a desplegar. Configura también las URL de redirección permitidas en Supabase Auth para el dominio de la app.
 
 El snapshot JSONB del espacio es la fuente de verdad para la aplicación. Las tablas relacionales se mantienen como espejo para consultas y analítica; el guardado del snapshot no depende de que ese espejo se actualice.

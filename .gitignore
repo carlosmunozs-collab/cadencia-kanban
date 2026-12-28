@@ -1,0 +1,33 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build output
+dist/
+dist-ssr/
+*.tsbuildinfo
+
+# Local portable runtime & disk database (never commit!)
+.runtime/
+data/
+*.local
+
+# Environment variables & secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Logs & OS junk
+*.log
+npm-debug.log*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.vercel/
+
+# Local Supabase temp
+supabase/.temp/
+supabase/.branches/

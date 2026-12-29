@@ -47,4 +47,10 @@ Cadencia sigue funcionando en modo local sin configurar Supabase. Para habilitar
 
 Para un despliegue en Vercel, agrega las mismas variables `VITE_SUPABASE_URL` y `VITE_SUPABASE_PUBLISHABLE_KEY` en **Project Settings → Environment Variables** y vuelve a desplegar. Configura también las URL de redirección permitidas en Supabase Auth para el dominio de la app.
 
+### Chat con IA del tablero
+
+El chat de Cadencia usa el modelo NVIDIA NIM `nvidia/nemotron-3.5-super-vl-120b-a12b` desde una función `/api/chat` protegida por la sesión de Supabase. Configura `NVIDIA_API_KEY` como variable **encrypted** en Vercel para production/preview. No uses el prefijo `VITE_`: la clave solo debe existir en el servidor. El chat transmite a NVIDIA nombres de tableros y tarjetas, responsables, estados, bloqueos y vencimientos para responder consultas; no envía comentarios ni descripciones de tarjetas.
+
+Las preguntas se limitan a 12 por minuto por usuario por instancia de función. El conteo es una protección básica por instancia, no una cuota global.
+
 El snapshot JSONB del espacio es la fuente de verdad para la aplicación. Las tablas relacionales se mantienen como espejo para consultas y analítica; el guardado del snapshot no depende de que ese espejo se actualice.

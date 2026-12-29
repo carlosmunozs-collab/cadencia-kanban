@@ -16,6 +16,7 @@ import { NewBoardModal } from './components/NewBoardModal';
 import { QuickCreateModal } from './components/QuickCreateModal';
 import { WalkTheBoardBar } from './components/WalkTheBoardBar';
 import { AuthScreen } from './components/AuthScreen';
+import { BoardChat } from './components/BoardChat';
 
 export default function App() {
   const store = useCadenciaStore();
@@ -319,6 +320,9 @@ export default function App() {
             onToast={(text, tone) => store.pushToast({ text, tone })}
           />
         )}
+      {store.authUser && (
+        <BoardChat boards={state.boards} cards={state.cards} members={state.members} activeBoardId={activeBoard.id} />
+      )}
       </main>
 
       {/* Slide-over Card Inspector */}

@@ -1,9 +1,24 @@
-import React, { useState } from 'react';
-import { Bot, LoaderCircle, MessageCircle, Send, Sparkles, X } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Bot, LoaderCircle, MessageCircle, Mic, MicOff, Send, Sparkles, Volume2, VolumeX, X } from 'lucide-react';
 import type { Board, Card, Member } from '../types';
 import { supabase } from '../lib/supabase';
 
 type ChatMessage = { role: 'assistant' | 'user'; content: string };
+
+type SpeechRecognitionLike = {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((event: { results: ArrayLike<ArrayLike<{ transcript: string }>> }) => void) | null;
+  onerror: ((event: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+};
+type SpeechWindow = Window & {
+  SpeechRecognition?: new () => SpeechRecognitionLike;
+  webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+};
 
 interface BoardChatProps {
   boards: Board[];
@@ -86,6 +101,71 @@ export const BoardChat: React.FC<BoardChatProps> = ({ boards, cards, members, ac
   const [question, setQuestion] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [listening, setListening] = useState(false);
+  const [voiceOutput, setVoiceOutput] = useState(true);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+
+  useEffect(() => () => {
+    recognitionRef.current?.stop();
+    window.speechSynthesis?.cancel();
+  }, []);
+
+  const speakReply = (text: string) => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    const voices = window.speechSynthesis.getVoices();
+    const voice = voices.find((item) => /^es-MX/i.test(item.lang))
+      || voices.find((item) => /^es-419/i.test(item.lang))
+      || voices.find((item) => /^es-(US|AR|CL|CO|PE)/i.test(item.lang))
+      || voices.find((item) => /^es/i.test(item.lang));
+    utterance.lang = voice?.lang || 'es-MX';
+    if (voice) utterance.voice = voice;
+    utterance.rate = 1;
+    window.speechSynthesis.speak(utterance);
+  };
+
+  const startRecognition = () => {
+    if (listening) {
+      recognitionRef.current?.stop();
+      return;
+    }
+    const speechWindow = window as SpeechWindow;
+    const Recognition = speechWindow.SpeechRecognition || speechWindow.webkitSpeechRecognition;
+    if (!Recognition) {
+      setError('Este navegador no incluye reconocimiento de voz. Prueba con Chrome o Edge actualizado.');
+      return;
+    }
+    const recognition = new Recognition();
+    recognition.lang = 'es-MX';
+    recognition.interimResults = false;
+    recognition.maxAlternatives = 1;
+    recognition.onresult = (event) => {
+      const transcript = event.results[0]?.[0]?.transcript?.trim();
+      if (transcript) void sendMessage(transcript);
+    };
+    recognition.onerror = (event) => {
+      if (event.error !== 'no-speech' && event.error !== 'aborted') {
+        setError(event.error === 'not-allowed'
+          ? 'Permite el acceso al micrófono para usar el dictado.'
+          : 'No pude reconocer la voz. Intenta de nuevo.');
+      }
+    };
+    recognition.onend = () => {
+      setListening(false);
+      recognitionRef.current = null;
+    };
+    recognitionRef.current = recognition;
+    setError('');
+    setListening(true);
+    try {
+      recognition.start();
+    } catch {
+      setListening(false);
+      recognitionRef.current = null;
+      setError('No pude iniciar el micrófono. Intenta de nuevo.');
+    }
+  };
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: 'assistant',
@@ -123,7 +203,9 @@ export const BoardChat: React.FC<BoardChatProps> = ({ boards, cards, members, ac
       if (typeof result.answer !== 'string' || !result.answer.trim()) {
         throw new Error('El modelo no devolvió una respuesta. Intenta reformular la consulta.');
       }
-      setMessages((current) => [...current, { role: 'assistant', content: result.answer }]);
+      const answer = result.answer.trim();
+      setMessages((current) => [...current, { role: 'assistant', content: answer }]);
+      if (voiceOutput) speakReply(answer);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Falló la consulta al asistente.');
     } finally {
@@ -162,6 +244,19 @@ export const BoardChat: React.FC<BoardChatProps> = ({ boards, cards, members, ac
                 <div className="text-[11px]" style={{ color: 'var(--text-muted)' }}>Nemotron · contexto del espacio actual</div>
               </div>
             </div>
+            <button
+              type="button"
+              onClick={() => setVoiceOutput((enabled) => {
+                if (enabled) window.speechSynthesis?.cancel();
+                return !enabled;
+              })}
+              className="rounded-lg p-1.5 hover:bg-black/5 dark:hover:bg-white/5"
+              aria-label={voiceOutput ? 'Desactivar respuestas por voz' : 'Activar respuestas por voz'}
+              aria-pressed={voiceOutput}
+              title={voiceOutput ? 'Respuestas por voz activadas' : 'Activar respuestas por voz'}
+            >
+              {voiceOutput ? <Volume2 className="h-4 w-4" /> : <VolumeX className="h-4 w-4" />}
+            </button>
             <button type="button" onClick={() => setOpen(false)} className="rounded-lg p-1.5 hover:bg-black/5 dark:hover:bg-white/5" aria-label="Cerrar chat">
               <X className="h-4 w-4" />
             </button>
@@ -220,11 +315,23 @@ export const BoardChat: React.FC<BoardChatProps> = ({ boards, cards, members, ac
               }}
               rows={2}
               maxLength={1200}
-              placeholder="Pregunta por carga, vencimientos, bloqueos…"
+              placeholder="Pregunta por voz o escribe sobre carga, vencimientos…"
               aria-label="Pregunta para el chat del tablero"
               className="max-h-28 min-h-10 flex-1 resize-none rounded-xl border bg-transparent px-3 py-2 text-sm outline-none focus:border-indigo-500"
               style={{ borderColor: 'var(--border-subtle)' }}
             />
+            <button
+              type="button"
+              onClick={startRecognition}
+              disabled={loading}
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl transition-colors disabled:opacity-40"
+              style={{ backgroundColor: listening ? '#dc2626' : 'var(--bg-column-inner)', color: listening ? '#fff' : 'var(--text-secondary)' }}
+              aria-label={listening ? 'Detener dictado' : 'Dictar pregunta'}
+              aria-pressed={listening}
+              title={listening ? 'Detener dictado' : 'Dictar pregunta en español'}
+            >
+              {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+            </button>
             <button type="submit" disabled={loading || !question.trim()} className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-white transition-opacity disabled:opacity-40" style={{ backgroundColor: 'var(--accent)' }} aria-label="Enviar pregunta">
               {loading ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
             </button>
